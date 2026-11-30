@@ -16,6 +16,10 @@ constexpr std::size_t unlimitedOwners = (std::numeric_limits<std::size_t>::max)(
 template <typename T>
 constexpr bool supportedObject = std::is_object<T>::value && !std::is_array<T>::value;
 
+template <typename T>
+constexpr bool supportedArray = std::is_array<T>::value && std::rank<T>::value == 1
+    && std::extent<T>::value == 0;
+
 // Единственная инстанциация счётчика для всех типов и лимитов.
 template <typename Tag>
 struct ActiveResources {
@@ -132,7 +136,8 @@ std::size_t ownerCount(
 
 /// Совместное владение одним объектом. MaxOwners задаёт предел числа владельцев.
 template <typename T, std::size_t MaxOwners = shared_ptr_detail::unlimitedOwners,
-          typename = typename std::enable_if<shared_ptr_detail::supportedObject<T>>::type>
+          typename = typename std::enable_if<shared_ptr_detail::supportedObject<T>
+                                            || shared_ptr_detail::supportedArray<T>>::type>
 class SharedPtr : public shared_ptr_detail::SharedOwner<T, MaxOwners> {
     using Base = shared_ptr_detail::SharedOwner<T, MaxOwners>;
 
@@ -142,6 +147,19 @@ public:
 
     T& operator*() const noexcept { return *this->get(); }
     T* operator->() const noexcept { return this->get(); }
+};
+
+/// Частичная специализация для одномерных динамических массивов.
+template <typename T, std::size_t MaxOwners>
+class SharedPtr<T[], MaxOwners, void>
+    : public shared_ptr_detail::SharedOwner<T[], MaxOwners> {
+    using Base = shared_ptr_detail::SharedOwner<T[], MaxOwners>;
+
+public:
+    SharedPtr() noexcept = default;
+    explicit SharedPtr(T* pointer) : Base(pointer) {}
+
+    T& operator[](std::size_t index) const noexcept { return this->get()[index]; }
 };
 
 #endif // LAB5_SHARED_PTR_H
