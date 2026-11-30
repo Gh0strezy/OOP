@@ -162,4 +162,38 @@ public:
     T& operator[](std::size_t index) const noexcept { return this->get()[index]; }
 };
 
+/// Создаёт одиночный объект, передавая аргументы его конструктору.
+template <typename T, std::size_t MaxOwners = shared_ptr_detail::unlimitedOwners,
+          typename... Args>
+typename std::enable_if<shared_ptr_detail::supportedObject<T>
+                            && std::is_constructible<T, Args...>::value,
+                        SharedPtr<T, MaxOwners>>::type
+make_shared(Args&&... args) {
+    return SharedPtr<T, MaxOwners>(new T(std::forward<Args>(args)...));
+}
+
+/// Создаёт массив заданного размера с инициализацией элементов значением.
+template <typename T, std::size_t MaxOwners = shared_ptr_detail::unlimitedOwners>
+typename std::enable_if<shared_ptr_detail::supportedArray<T>, SharedPtr<T, MaxOwners>>::type
+make_shared(std::size_t size) {
+    using Element = typename std::remove_extent<T>::type;
+    return SharedPtr<T, MaxOwners>(new Element[size]());
+}
+
+/// Выводит управляемый объект или признак пустого указателя.
+template <typename T>
+void printShared(std::ostream& out, const SharedPtr<T>& pointer) {
+    if (pointer) {
+        out << *pointer;
+    } else {
+        out << "empty";
+    }
+}
+
+/// Выводит true или false независимо от флагов форматирования потока.
+template <>
+inline void printShared<bool>(std::ostream& out, const SharedPtr<bool>& pointer) {
+    out << (pointer ? (*pointer ? "true" : "false") : "empty");
+}
+
 #endif // LAB5_SHARED_PTR_H
