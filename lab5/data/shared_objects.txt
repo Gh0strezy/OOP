@@ -1,0 +1,10 @@
+value 42
+array 3 10 20 30
+value -7
+value 0
+array 1 9
+array 4 -2 0 2 4
+value 128
+array 2 5 8
+value 16
+array 5 1 1 2 3 5
