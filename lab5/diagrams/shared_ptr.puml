@@ -1,0 +1,44 @@
+@startuml
+title ЛР №5 — SharedPtr
+skinparam classAttributeIconSize 0
+
+class "SharedPtr<T, MaxOwners>" as Scalar {
+    +operator*() : T&
+    +operator->() : T*
+}
+
+class "SharedPtr<T[], MaxOwners>" as Array {
+    +operator[](index) : T&
+}
+
+class "SharedOwner<T, MaxOwners>" as Owner {
+    -control_ : ControlBlock*
+    +get() : Element*
+    +operator bool() : bool
+    +reset() : void
+    {static} +activeCount() : size_t
+    -release() : void
+}
+
+class ControlBlock {
+    +resource : unique_ptr<T>
+    +owners : size_t
+}
+
+class "ActiveResources<void>" as Counter {
+    {static} +count : size_t
+}
+
+class "ownerCount(owner)" as CountFunction <<function>>
+
+Scalar --|> Owner
+Array --|> Owner
+Array ..> Scalar : частичная специализация
+Owner "1..*" --> "0..1" ControlBlock : совместное владение
+Owner ..> Counter : общий учёт ресурсов
+CountFunction ..> Owner : friend
+note right of ControlBlock
+  unique_ptr<T> вызывает delete
+  unique_ptr<T[]> вызывает delete[]
+end note
+@enduml
