@@ -8,6 +8,8 @@
 
 namespace {
 
+// При некорректном выражении подстановка отбрасывает специализацию,
+// и компилятор выбирает основной шаблон со значением false.
 template <typename T, typename = void>
 struct CanMakeShared : std::false_type {};
 
@@ -38,6 +40,7 @@ void testFile(const char* path) {
     std::ifstream input(path);
     check(static_cast<bool>(input), "Cannot open the data file");
 
+    // Векторы удерживают ресурсы до конца теста, поэтому их число совпадает с числом записей.
     std::vector<SharedPtr<int>> objects;
     std::vector<SharedPtr<int[]>> arrays;
     for (int i = 0; i < 10; ++i) {
@@ -79,6 +82,7 @@ void testFile(const char* path) {
     check(!objects.empty() && !arrays.empty(), "Both record types must be tested");
 }
 
+// Независимый счётчик живых экземпляров помогает проверить вызов деструкторов.
 struct Tracked {
     explicit Tracked(int initial = 0) : value(initial) { ++alive; }
     ~Tracked() { --alive; }
@@ -104,6 +108,7 @@ void testOwnership() {
     auto array = ::make_shared<Tracked[]>(3);
     auto arrayCopy = array;
     array.reset();
+    // После сброса первого владельца живы три элемента массива и одиночный объект.
     check(Tracked::alive == 4 && ownerCount(arrayCopy) == 1,
           "Array died before the last owner");
     arrayCopy.reset();
@@ -119,6 +124,7 @@ void testOwnerLimit() {
         target = object;
         throw std::runtime_error("Owner limit was not enforced");
     } catch (const std::overflow_error&) {
+        // Оба указателя должны сохранить прежние ресурсы после неудачного присваивания.
         check(ownerCount(object) == 1 && *target == 3 && ownerCount(target) == 1,
               "Failed assignment changed an owner");
         check(SharedPtr<bool>::activeCount() == 2, "Counter must be shared across types");

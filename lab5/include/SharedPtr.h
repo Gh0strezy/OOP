@@ -16,6 +16,7 @@ constexpr std::size_t unlimitedOwners = (std::numeric_limits<std::size_t>::max)(
 template <typename T>
 constexpr bool supportedObject = std::is_object<T>::value && !std::is_array<T>::value;
 
+// Для T[] ранг равен 1, а граница первого измерения неизвестна.
 template <typename T>
 constexpr bool supportedArray = std::is_array<T>::value && std::rank<T>::value == 1
     && std::extent<T>::value == 0;
@@ -67,6 +68,7 @@ protected:
 
     explicit SharedOwner(Element* pointer) {
         if (pointer) {
+            // Если выделение блока бросит исключение, локальный unique_ptr освободит ресурс.
             std::unique_ptr<T> resource(pointer);
             control_ = new ControlBlock{std::move(resource), 1};
             ++GlobalResources::count;
@@ -75,6 +77,7 @@ protected:
 
     SharedOwner(const SharedOwner& other) : control_(other.control_) {
         if (control_) {
+            // Копии делят блок управления и увеличивают только число его владельцев.
             if (control_->owners == MaxOwners) {
                 throw std::overflow_error("SharedPtr owner limit reached");
             }
@@ -83,13 +86,16 @@ protected:
     }
 
     SharedOwner(SharedOwner&& other) noexcept : control_(other.control_) {
+        // Перемещение переносит существующее владение, поэтому счётчики не меняются.
         other.control_ = nullptr;
     }
 
     SharedOwner& operator=(const SharedOwner& other) {
         if (control_ != other.control_) {
+            // Сначала получаем новое владение. Если копирование не удалось, *this не изменится.
             SharedOwner copy(other);
             std::swap(control_, copy.control_);
+            // Старый блок теперь принадлежит временной копии до выхода из этого блока.
         }
         return *this;
     }
@@ -118,11 +124,13 @@ private:
         ControlBlock* control = control_;
         control_ = nullptr;
         if (control && --control->owners == 0) {
+            // Деструктор блока вызывает деструктор unique_ptr и освобождает ресурс.
             delete control;
             --GlobalResources::count;
         }
     }
 
+    // Доступ к закрытому блоку получает соответствующая инстанциация ownerCount.
     friend std::size_t ::ownerCount<T, MaxOwners>(const SharedOwner& owner) noexcept;
 };
 
@@ -159,6 +167,7 @@ public:
     SharedPtr() noexcept = default;
     explicit SharedPtr(T* pointer) : Base(pointer) {}
 
+    /// Предусловия: указатель владеет массивом, index находится в пределах массива.
     T& operator[](std::size_t index) const noexcept { return this->get()[index]; }
 };
 
@@ -169,6 +178,7 @@ typename std::enable_if<shared_ptr_detail::supportedObject<T>
                             && std::is_constructible<T, Args...>::value,
                         SharedPtr<T, MaxOwners>>::type
 make_shared(Args&&... args) {
+    // std::forward сохраняет категорию каждого аргумента для конструктора T.
     return SharedPtr<T, MaxOwners>(new T(std::forward<Args>(args)...));
 }
 
